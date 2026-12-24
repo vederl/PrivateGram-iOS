@@ -97,7 +97,7 @@ public enum OwpengramServers {
     public static let telegramServerId = "telegram"
     public static let owpengramServerId = "official"
 
-    static let defaultHost = "2.26.123.1"
+    static let defaultHost = "91.217.81.141"
     static let defaultPort: Int32 = 2398
 
     /// Placeholder client credentials for self-hosted servers. Our server does not validate api_hash and
