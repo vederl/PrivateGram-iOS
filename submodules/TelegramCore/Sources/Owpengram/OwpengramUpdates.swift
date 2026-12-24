@@ -30,7 +30,7 @@ public struct OwpengramAppRelease: Codable, Equatable {
 /// - Debug builds never ask, unless launched with `OWPG_UPDATE_TEST_RELEASE=<tag>`, which pretends this build is that
 ///   release (e.g. `O10` to see the notice while GitHub's latest is `O10.1`).
 public enum OwpengramUpdates {
-    public static let releasesPageUrl = "https://github.com/owpengram/owpengram-ios/releases/latest"
+    public static let releasesPageUrl = "https://github.com/vederl/PrivateGram-iOS/releases/latest"
 
     /// Whether this build checks for updates at all.
     public static var isEnabled: Bool {
@@ -116,7 +116,7 @@ public enum OwpengramUpdates {
 
     // MARK: - Internals
 
-    private static let latestReleaseApiUrl = "https://api.github.com/repos/owpengram/owpengram-ios/releases/latest"
+    private static let latestReleaseApiUrl = "https://api.github.com/repos/vederl/PrivateGram-iOS/releases/latest"
     private static let checkInterval: Double = 6.0 * 60.0 * 60.0
     fileprivate static let tickInterval: Double = 60.0 * 60.0
     private static let noticeSnoozeInterval: Double = 3.0 * 24.0 * 60.0 * 60.0

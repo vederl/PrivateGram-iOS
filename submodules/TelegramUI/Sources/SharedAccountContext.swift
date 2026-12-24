@@ -2084,6 +2084,36 @@ public final class SharedAccountContextImpl: SharedAccountContext {
     }
     
     public func beginNewAuth(testingEnvironment: Bool) {
+        let accounts = self.activeAccountsValue?.accounts ?? []
+        if !accounts.isEmpty {
+            let checks = accounts.map { _, context, _ -> Signal<Bool, NoError> in
+                return context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
+                |> map { peer -> Bool in
+                    return peer?.isPremium ?? false
+                }
+            }
+            let _ = (combineLatest(checks)
+            |> deliverOnMainQueue).start(next: { [weak self] flags in
+                guard let self else {
+                    return
+                }
+                let maxAccounts = flags.contains(true) ? 5 : 1
+                if accounts.count >= maxAccounts {
+                    let alert = textAlertController(
+                        sharedContext: self,
+                        title: "Доступен 1 аккаунт",
+                        text: "На одном устройстве бесплатно доступен 1 аккаунт.\n\nПокупка дополнительного слота и анонимных номеров +888 откроется сразу после подключения оплаты. Пока установлена заглушка — при необходимости обратитесь к @vederl.",
+                        actions: [TextAlertAction(type: .defaultAction, title: "Понятно", action: {})]
+                    )
+                    self.mainWindow?.present(alert, on: .root)
+                    return
+                }
+                let _ = self.accountManager.transaction({ transaction -> Void in
+                    let _ = transaction.createAuth([.environment(AccountEnvironmentAttribute(environment: testingEnvironment ? .test : .production))])
+                }).start()
+            })
+            return
+        }
         let _ = self.accountManager.transaction({ transaction -> Void in
             let _ = transaction.createAuth([.environment(AccountEnvironmentAttribute(environment: testingEnvironment ? .test : .production))])
         }).start()

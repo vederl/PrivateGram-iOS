@@ -12,9 +12,9 @@ import AccountContext
 // alphabetical order (case ignored), each under its name in small bold capitals in the accent colour, a separator
 // between them.
 
-/// The name of the server an account (its folder) is on: a self-hosted server's own name, else Telegram.
+/// The name of the server an account (its folder) is on: a self-hosted server's own name, else PrivateGram.
 public func owpengramAccountServerName(accountBasePath: String) -> String {
-    return OwpengramServers.server(accountBasePath: accountBasePath)?.name ?? "Telegram"
+    return OwpengramServers.server(accountBasePath: accountBasePath)?.name ?? "PrivateGram"
 }
 
 /// Values grouped by their server's name: the groups in alphabetical order (case ignored), each group's values in the

@@ -1,109 +1,118 @@
-name: CI
+name: Build PrivateGram iOS IPA
 
 on:
   push:
-    branches: [ master ]
-
+    branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
-    runs-on: macos-13
+    name: Build PrivateGram IPA (Temp/Sideload)
+    runs-on: macos-26
+    timeout-minutes: 150
 
     steps:
-      - uses: actions/checkout@v2
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          submodules: 'recursive'
-          fetch-depth: '0'
+          submodules: recursive
+          fetch-depth: 1
 
-      - name: Set active Xcode path
+      - name: Select Xcode and install Bazel 9.2.0
         run: |
-          XCODE_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["xcode"]);')
-          sudo xcode-select -s /Applications/Xcode_$XCODE_VERSION.app/Contents/Developer
+          set -euo pipefail
+          XCODE_APP=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "Using Xcode: $XCODE_APP"
+          sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          xcodebuild -version
+
+          BAZEL_VERSION="9.2.0"
+          curl -fsSL "https://github.com/bazelbuild/bazel/releases/download/${BAZEL_VERSION}/bazel-${BAZEL_VERSION}-darwin-arm64" -o /tmp/bazel
+          chmod +x /tmp/bazel
+          sudo mv /tmp/bazel /usr/local/bin/bazel
+          /usr/local/bin/bazel --version
+
+      - name: Cache Bazel repository/disk cache
+        uses: actions/cache@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: pg-ios-bazel-${{ runner.os }}-${{ hashFiles('MODULE.bazel.lock', 'versions.json') }}
+          restore-keys: |
+            pg-ios-bazel-${{ runner.os }}-
 
       - name: Create canonical source directory
         run: |
-          set -x
+          set -euo pipefail
           sudo mkdir -p /Users/Shared
-          cp -R $GITHUB_WORKSPACE /Users/Shared/
-          mv /Users/Shared/$(basename $GITHUB_WORKSPACE) /Users/Shared/telegram-ios
+          rm -rf /Users/Shared/telegram-ios
+          cp -R "$GITHUB_WORKSPACE" /Users/Shared/telegram-ios
 
-      - name: Build the App
+      - name: Import temporary codesigning certificate & build IPA
         run: |
-          set -x
-
-          # source code paths are included in the final binary, so we need to make them stable across builds
+          set -euo pipefail
           SOURCE_DIR=/Users/Shared/telegram-ios
-
-          # use canonical bazel root
           BAZEL_USER_ROOT="/private/var/tmp/_bazel_containerhost"
+          cd "$SOURCE_DIR"
 
-          cd $SOURCE_DIR
-
-          BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
-
-          export APP_VERSION=$(cat versions.json | python3 -c 'import json,sys;obj=json.load(sys.stdin);print(obj["app"]);')
-          export COMMIT_COUNT=$(git rev-list --count HEAD)
-          export COMMIT_COUNT="$(($COMMIT_COUNT+$BUILD_NUMBER_OFFSET))"
-          export BUILD_NUMBER="$COMMIT_COUNT"
-          echo "BUILD_NUMBER=$(echo $BUILD_NUMBER)" >> $GITHUB_ENV
-          echo "APP_VERSION=$(echo $APP_VERSION)" >> $GITHUB_ENV
+          BUILD_NUMBER=$((10000 + ${{ github.run_number }}))
+          APP_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["app"])')
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
 
           python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
           python3 -u build-system/Make/Make.py \
+            --bazel /usr/local/bin/bazel \
+            --overrideBazelVersion \
+            --overrideXcodeVersion \
+            --cacheDir "$HOME/telegram-bazel-cache" \
             --bazelUserRoot="$BAZEL_USER_ROOT" \
             build \
             --configurationPath="build-system/appstore-configuration.json" \
             --codesigningInformationPath=build-system/fake-codesigning \
+            --disableExtensions \
+            --disableProvisioningProfiles \
             --configuration=release_arm64 \
-            --buildNumber="$BUILD_NUMBER"
+            --buildNumber="$BUILD_NUMBER" \
+            --outputBuildArtifactsPath="$SOURCE_DIR/build/artifacts"
 
-          # collect ipa
-          OUTPUT_PATH="build/artifacts"
-          rm -rf "$OUTPUT_PATH"
-          mkdir -p "$OUTPUT_PATH"
-          for f in bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/Telegram.ipa; do
-            cp "$f" $OUTPUT_PATH/
-          done
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "$SOURCE_DIR/build/artifacts/Telegram.ipa" "$GITHUB_WORKSPACE/out/PrivateGram-temp-signed.ipa"
 
-          # collect dsym
-          mkdir -p build/DSYMs
-          for f in bazel-out/applebin_ios-ios_arm*-opt-ST-*/bin/Telegram/*.dSYM; do
-            cp -R "$f" build/DSYMs/
-          done
-          zip -r "./$OUTPUT_PATH/Telegram.DSYMs.zip" build/DSYMs 1>/dev/null
+          # Also produce a clean stripped IPA ready for Sideloadly / AltStore / SideStore / TrollStore
+          WORK=$(mktemp -d)
+          trap 'rm -rf "$WORK"' EXIT
+          (cd "$WORK" && /usr/bin/unzip -q "$GITHUB_WORKSPACE/out/PrivateGram-temp-signed.ipa")
+          find "$WORK/Payload" -name embedded.mobileprovision -delete || true
+          find "$WORK/Payload" \( -name "*.dylib" -o -name "*.framework" -o -name "*.appex" \) -print0 \
+            | xargs -0 -n1 codesign --remove-signature 2>/dev/null || true
+          find "$WORK/Payload" -maxdepth 1 -name "*.app" -print0 \
+            | xargs -0 -n1 codesign --remove-signature 2>/dev/null || true
+          find "$WORK/Payload" -name _CodeSignature -type d -prune -exec rm -rf {} +
+          (cd "$WORK" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/out/PrivateGram-sideload.ipa" Payload)
+          ls -lh "$GITHUB_WORKSPACE/out/"
 
-      - name: Create Release
-        id: create_release
-        uses: actions/create-release@v1
+      - name: Upload IPA Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrivateGram-iOS-IPA
+          path: out/*.ipa
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: success()
+        uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tag_name: build-${{ env.BUILD_NUMBER }}
-          release_name: Telegram ${{ env.APP_VERSION }} (${{ env.BUILD_NUMBER }})
+          tag_name: O1.${{ github.run_number }}
+          name: PrivateGram iOS ${{ env.APP_VERSION }} (O1.${{ github.run_number }})
           body: |
-            An unsigned build of Telegram for iOS ${{ env.APP_VERSION }} (${{ env.BUILD_NUMBER }})
-          draft: false
-          prerelease: false
-
-      - name: Upload Release IPA
-        id: upload-release-ipa 
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: /Users/Shared/telegram-ios/build/artifacts/Telegram.ipa
-          asset_name: Telegram.ipa
-          asset_content_type: application/zip
-
-      - name: Upload Release DSYM
-        id: upload-release-dsym 
-        uses: actions/upload-release-asset@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: /Users/Shared/telegram-ios/build/artifacts/Telegram.DSYMs.zip
-          asset_name: Telegram.DSYMs.zip
-          asset_content_type: application/zip
+            PrivateGram iOS build ${{ env.APP_VERSION }} (#${{ env.BUILD_NUMBER }}).
+            - `PrivateGram-sideload.ipa`: для установки через Sideloadly / AltStore / SideStore (подпись вашим Apple ID на 7 дней) или TrollStore.
+            - `PrivateGram-temp-signed.ipa`: сборка с временным self-signed сертификатом.
+          files: |
+            out/PrivateGram-sideload.ipa
+            out/PrivateGram-temp-signed.ipa

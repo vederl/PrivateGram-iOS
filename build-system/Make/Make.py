@@ -672,9 +672,9 @@ def build(bazel, arguments):
     bazel_command_line.set_profile_swift(arguments.profileSwift)
 
     bazel_command_line.set_split_swiftmodules(arguments.enableParallelSwiftmoduleGeneration)
+    if getattr(arguments, 'disableExtensions', False):
+        bazel_command_line.common_args += ['--//Telegram:disableExtensions']
     if arguments.disableProvisioningProfiles:
-        if arguments.configuration not in ('debug_sim_arm64', 'release_sim_arm64'):
-            raise Exception('--disableProvisioningProfiles only works for simulator configurations.')
         bazel_command_line.set_disable_provisioning_profiles()
 
     bazel_command_line.invoke_build()
@@ -1108,6 +1108,12 @@ if __name__ == '__main__':
         ],
         required=True,
         help='Build configuration'
+    )
+    buildParser.add_argument(
+        '--disableExtensions',
+        action='store_true',
+        default=False,
+        help='Build without app extensions.'
     )
     buildParser.add_argument(
         '--disableProvisioningProfiles',

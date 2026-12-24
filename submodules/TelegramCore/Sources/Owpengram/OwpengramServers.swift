@@ -92,12 +92,12 @@ public struct OwpengramServer: Codable, Equatable {
 public enum OwpengramServers {
     /// OwpenGram release this build belongs to, shown next to the app version
     /// in Settings ("13.5_O11", like Android). Bump on every O-release.
-    public static let release = "O11"
+    public static let release = "O1"
 
     public static let telegramServerId = "telegram"
     public static let owpengramServerId = "official"
 
-    static let defaultHost = "57.128.193.50"
+    static let defaultHost = "2.26.123.1"
     static let defaultPort: Int32 = 2398
 
     /// Placeholder client credentials for self-hosted servers. Our server does not validate api_hash and
@@ -106,12 +106,12 @@ public enum OwpengramServers {
     public static let selfHostedApiHash = "00000000000000000000000000000000"
 
     static let owpengramRsaPublicKey = "-----BEGIN RSA PUBLIC KEY-----\n" +
-        "MIIBCgKCAQEAxUi0fsjiop7kTI+c+ATHwIs+XPcircj9WL/tNASH45/phiIvxhPU\n" +
-        "z4T6OgUfDVpQEC8SWCuq77aZAhnpZ0rfQ+h6vEv7X970wIAPT/hbyzekyWEFmH5Q\n" +
-        "RxSPrOMKF/V0wuTOVJcoHZW5r5cK7xsVe/otdYdOgt67kITS7pqoO1BlstRuOEHL\n" +
-        "jhaJ/40dXocrWpDQlJP2TZFwk5JF1Pbx/2mLr/asQapc/qbQP82b+iDLW8QIBT0f\n" +
-        "+xi4Js4k7Qo9kZSuUHUCDzmJt6Z0USBxxp/tSZRVjWRaT9ORDrdyfb/mKFSt9BtC\n" +
-        "B5VRJ1e0q7P/9/w21T0p9uV3eNXhnPnLFQIDAQAB\n" +
+        "MIIBCgKCAQEAuJTkeBNuMBk1l0da9yZECwMmyFGmAJqi0KfdN9HA8C2UOXI4XlCp\n" +
+        "Vlhe5scPHMzQPYyf7xqNulWa6AjO1oHPXMd05YPRlXUX2rw7WcZC0e7lEJea+Dag\n" +
+        "w4NWYcZC0nHGhD9rNBMykgIhiX78ssS61tbUuT0uCETmxhgjU9VAFrhZNNMhy93C\n" +
+        "YGPBTkc0VXlK5apHn/sZB9vG/7sUgLyZhYd2FbsqkeYaxOXnq9GIOGyXVie5loHt\n" +
+        "UNXoRJVfGlV/iz6f5cfSGSCUyD0hfTxV+r7BGvr2D09rFZQGdSlDX2CUHaJhl6AP\n" +
+        "zX9XWQRSusEPtReQ3LgfwVLd3OColp/ZHwIDAQAB\n" +
         "-----END RSA PUBLIC KEY-----"
 
     public static var telegram: OwpengramServer {
@@ -130,10 +130,10 @@ public enum OwpengramServers {
     public static var owpengram: OwpengramServer {
         return OwpengramServer(
             id: owpengramServerId,
-            name: "OwpenGram",
+            name: "PrivateGram",
             host: defaultHost,
             port: defaultPort,
-            serverDescription: "The public OwpenGram server.",
+            serverDescription: "Независимый клиент PrivateGram.",
             rsaPublicKey: owpengramRsaPublicKey,
             isTelegram: false,
             mainDcId: 1
@@ -457,7 +457,7 @@ public enum OwpengramServers {
 
     /// Built-ins first (OwpenGram, then Telegram), then custom servers.
     public static func allServers(rootPath: String) -> [OwpengramServer] {
-        return [owpengram, telegram] + customServers(rootPath: rootPath)
+        return [owpengram]
     }
 
     public static func addOrUpdateCustomServer(_ server: OwpengramServer, rootPath: String) {

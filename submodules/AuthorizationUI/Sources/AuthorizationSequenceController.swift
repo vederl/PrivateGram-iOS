@@ -333,7 +333,7 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                         strongSelf.presentationData = strongSelf.presentationData.withStrings(strings)
                     }
                     if !strongSelf.owpengramHasServer {
-                        strongSelf.pushViewController(strongSelf.owpengramServerPickerController(isRoot: false))
+                        strongSelf.owpengramStartAuth(server: OwpengramServers.owpengram)
                         return
                     }
                     let masterDatacenterId = strongSelf.account.masterDatacenterId
@@ -1463,13 +1463,10 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
             switch state {
                 case .empty:
                     if !self.otherAccountPhoneNumbers.1.isEmpty && !self.owpengramHasServer {
-                        // OwpenGram: "Add Account" starts with the server picker.
-                        let picker = self.owpengramServerPickerController(isRoot: true)
-                        if self.viewControllers.last !== picker {
-                            self.setViewControllers([picker], animated: !self.viewControllers.isEmpty)
-                        }
+                        self.owpengramStartAuth(server: OwpengramServers.owpengram)
+                        return
                     } else if self.otherAccountPhoneNumbers.1.isEmpty && self.owpengramHasServer {
-                        // OwpenGram: a server is already picked for this record, continue to phone entry.
+                        // PrivateGram: server is already bound for this record, continue to phone entry.
                         let _ = self.engine.auth.setState(state: UnauthorizedAccountState(isTestingEnvironment: self.account.testingEnvironment, masterDatacenterId: self.account.masterDatacenterId, contents: .phoneEntry(countryCode: AuthorizationSequenceCountrySelectionController.defaultCountryCode(), number: ""))).startStandalone()
                     } else if let _ = self.viewControllers.last as? AuthorizationSequenceSplashController {
                     } else {
@@ -1478,7 +1475,6 @@ public final class AuthorizationSequenceController: NavigationController, ASAuth
                             controllers.append(self.splashController())
                             if self.owpengramReopenServerPicker {
                                 self.owpengramReopenServerPicker = false
-                                controllers.append(self.owpengramServerPickerController(isRoot: false))
                             }
                         } else {
                             controllers.append(contentsOf: self.owpengramPhoneEntryStack(countryCode: AuthorizationSequenceCountrySelectionController.defaultCountryCode(), number: "", splashController: nil))
