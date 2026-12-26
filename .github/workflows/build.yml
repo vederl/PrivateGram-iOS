@@ -24,7 +24,7 @@ jobs:
   build:
     name: Build PrivateGram IPA (Temp/Sideload)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
-    timeout-minutes: 240
+    timeout-minutes: 355
 
     steps:
       - name: Checkout
@@ -65,12 +65,13 @@ jobs:
           sudo mv /tmp/bazel /usr/local/bin/bazel
           /usr/local/bin/bazel --version
 
-      - name: Cache Bazel repository/disk cache
-        uses: actions/cache@v4
+      - name: Restore Bazel disk cache
+        uses: actions/cache/restore@v4
         with:
           path: ~/telegram-bazel-cache
-          key: pg-ios-bazel-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel.lock', 'versions.json') }}
+          key: pg-ios-bazel-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel.lock', 'versions.json') }}-${{ github.run_id }}
           restore-keys: |
+            pg-ios-bazel-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel.lock', 'versions.json') }}-
             pg-ios-bazel-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Create canonical source directory
@@ -81,6 +82,7 @@ jobs:
           cp -R "$GITHUB_WORKSPACE" /Users/Shared/telegram-ios
 
       - name: Import temporary codesigning certificate & build IPA
+        timeout-minutes: 330
         run: |
           set -euo pipefail
           SOURCE_DIR=/Users/Shared/telegram-ios
@@ -157,6 +159,14 @@ jobs:
           find "$WORK/Payload" -name _CodeSignature -type d -prune -exec rm -rf {} +
           (cd "$WORK" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/out/PrivateGram-sideload.ipa" Payload)
           ls -lh "$GITHUB_WORKSPACE/out/"
+
+      - name: Save Bazel disk cache
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: pg-ios-bazel-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel.lock', 'versions.json') }}-${{ github.run_id }}
 
       - name: Upload IPA Artifacts
         uses: actions/upload-artifact@v4
