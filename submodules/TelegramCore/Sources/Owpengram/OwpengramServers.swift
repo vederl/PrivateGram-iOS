@@ -97,8 +97,14 @@ public enum OwpengramServers {
     public static let telegramServerId = "telegram"
     public static let owpengramServerId = "official"
 
-    static let defaultHost = "91.217.81.141"
-    static let defaultPort: Int32 = 2398
+    public static let defaultHost = "91.217.81.141"
+    public static let defaultPort: Int32 = 2398
+    public static let defaultFakeTlsSecretData: Data = {
+        var data = Data([0xee])
+        data.append(contentsOf: "PrivateGramTLS26".utf8)
+        data.append(contentsOf: "cdn.jsdelivr.net".utf8)
+        return data
+    }()
 
     /// Placeholder client credentials for self-hosted servers. Our server does not validate api_hash and
     /// takes api_id only as weak evidence of the client type (8 = Telegram iOS).

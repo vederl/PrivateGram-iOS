@@ -597,9 +597,13 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
                 // A self-hosted backend is one machine serving every dc_id: alias DC 1..5 to it and lock the
                 // addresses (help.getConfig, backup discovery and push-merged addresses are then ignored for
                 // connections). Overrides also make the Rust engine decline, so MtProtoKit is used.
+                let fakeTlsSecret: Data? = owpengramServer.host == OwpengramServers.defaultHost
+                    ? OwpengramServers.defaultFakeTlsSecretData
+                    : nil
+                let effectivePort: UInt16 = fakeTlsSecret != nil ? 443 : UInt16(clamping: owpengramServer.port)
                 var overrides: [NSNumber: MTDatacenterAddress] = [:]
                 for id in 1 ... 5 {
-                    overrides[NSNumber(value: id)] = MTDatacenterAddress(ip: owpengramServer.host, port: UInt16(clamping: owpengramServer.port), preferForMedia: false, restrictToTcp: true, cdn: false, preferForProxy: false, secret: nil)
+                    overrides[NSNumber(value: id)] = MTDatacenterAddress(ip: owpengramServer.host, port: effectivePort, preferForMedia: false, restrictToTcp: true, cdn: false, preferForProxy: false, secret: fakeTlsSecret)
                 }
                 apiEnvironment.datacenterAddressOverrides = overrides
             }
@@ -687,9 +691,12 @@ func initializedNetwork(accountId: AccountRecordId, arguments: NetworkInitializa
                 ]
             }
             
-            let seedPort: UInt16 = owpengramServer.map { UInt16(clamping: $0.port) } ?? 443
+            let seedFakeTlsSecret: Data? = owpengramServer?.host == OwpengramServers.defaultHost
+                ? OwpengramServers.defaultFakeTlsSecretData
+                : nil
+            let seedPort: UInt16 = seedFakeTlsSecret != nil ? 443 : (owpengramServer.map { UInt16(clamping: $0.port) } ?? 443)
             for (id, ips) in seedAddressList {
-                context.setSeedAddressSetForDatacenterWithId(id, seedAddressSet: MTDatacenterAddressSet(addressList: ips.map { MTDatacenterAddress(ip: $0, port: seedPort, preferForMedia: false, restrictToTcp: false, cdn: false, preferForProxy: false, secret: nil) }))
+                context.setSeedAddressSetForDatacenterWithId(id, seedAddressSet: MTDatacenterAddressSet(addressList: ips.map { MTDatacenterAddress(ip: $0, port: seedPort, preferForMedia: false, restrictToTcp: false, cdn: false, preferForProxy: false, secret: seedFakeTlsSecret) }))
             }
             
             context.keychain = keychain
