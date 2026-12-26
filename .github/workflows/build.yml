@@ -41,6 +41,11 @@ jobs:
           echo "Using Xcode: $XCODE_APP"
           sudo xcode-select -s "$XCODE_APP/Contents/Developer"
           xcodebuild -version
+          if ! xcrun -sdk iphoneos metal --version >/dev/null 2>&1; then
+            echo "Downloading MetalToolchain for Xcode 26+..."
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          xcrun -sdk iphoneos metal --version || true
 
           BAZEL_VERSION="9.2.0"
           HOST_ARCH=$(uname -m)
