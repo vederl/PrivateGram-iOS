@@ -4,6 +4,17 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: 'GitHub macOS runner label'
+        required: false
+        default: 'macos-26-intel'
+        type: choice
+        options:
+          - macos-26-intel
+          - macos-15-intel
+          - macos-26
+          - macos-15
 
 permissions:
   contents: write
@@ -11,7 +22,7 @@ permissions:
 jobs:
   build:
     name: Build PrivateGram IPA (Temp/Sideload)
-    runs-on: macos-14
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 150
 
     steps:
@@ -24,13 +35,22 @@ jobs:
       - name: Select Xcode and install Bazel 9.2.0
         run: |
           set -euo pipefail
+          uname -a
+          df -h
           XCODE_APP=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
           echo "Using Xcode: $XCODE_APP"
           sudo xcode-select -s "$XCODE_APP/Contents/Developer"
           xcodebuild -version
 
           BAZEL_VERSION="9.2.0"
-          curl -fsSL "https://github.com/bazelbuild/bazel/releases/download/${BAZEL_VERSION}/bazel-${BAZEL_VERSION}-darwin-arm64" -o /tmp/bazel
+          HOST_ARCH=$(uname -m)
+          if [ "$HOST_ARCH" = "arm64" ]; then
+            BAZEL_ARCH="darwin-arm64"
+          else
+            BAZEL_ARCH="darwin-x86_64"
+          fi
+          echo "Downloading Bazel ${BAZEL_VERSION} (${BAZEL_ARCH})..."
+          curl -fsSL "https://github.com/bazelbuild/bazel/releases/download/${BAZEL_VERSION}/bazel-${BAZEL_VERSION}-${BAZEL_ARCH}" -o /tmp/bazel
           chmod +x /tmp/bazel
           sudo mv /tmp/bazel /usr/local/bin/bazel
           /usr/local/bin/bazel --version
@@ -39,9 +59,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/telegram-bazel-cache
-          key: pg-ios-bazel-${{ runner.os }}-${{ hashFiles('MODULE.bazel.lock', 'versions.json') }}
+          key: pg-ios-bazel-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('MODULE.bazel.lock', 'versions.json') }}
           restore-keys: |
-            pg-ios-bazel-${{ runner.os }}-
+            pg-ios-bazel-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Create canonical source directory
         run: |
