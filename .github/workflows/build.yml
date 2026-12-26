@@ -103,24 +103,23 @@ jobs:
           echo "Refreshed fake provisioning profiles until 2030-10-29"
 
           if [ "$(uname -m)" != "arm64" ]; then
-            python3 - <<'PY'
-with open("MODULE.bazel", "r", encoding="utf-8") as f:
-    txt = f.read()
+            python3 -c '
+p = "MODULE.bazel"
+txt = open(p, encoding="utf-8").read()
 repls = [
     ("wasi-sdk-33.0-arm64-macos.tar.gz", "wasi-sdk-33.0-x86_64-macos.tar.gz"),
     ("85c997a2665ead91673b5bb88b7d0df3fc8900df3bfa244f720d478187bbdc78", "18f3f201ba9734e6a4455b0b6410690395a55e9ffa9f6f5066f66083a94b93b3"),
-    ("strip_prefix = \"wasi-sdk-33.0-arm64-macos\"", "strip_prefix = \"wasi-sdk-33.0-x86_64-macos\""),
+    ("wasi-sdk-33.0-arm64-macos\"", "wasi-sdk-33.0-x86_64-macos\""),
     ("lean-4.34.1-darwin_aarch64.tar.zst", "lean-4.34.1-darwin.tar.zst"),
     ("65f22a4f047738ec742667b3247e836a86ebf06eabc12655c3dee00637e37866", "c2fee70250444e46c1106a27bddfef948d1e563eef431eaac05bb946b2f73d3a"),
-    ("strip_prefix = \"lean-4.34.1-darwin_aarch64\"", "strip_prefix = \"lean-4.34.1-darwin\""),
+    ("lean-4.34.1-darwin_aarch64\"", "lean-4.34.1-darwin\""),
 ]
 for old, new in repls:
-    assert old in txt, f"Missing expected text in MODULE.bazel: {old}"
+    assert old in txt, f"Missing: {old}"
     txt = txt.replace(old, new)
-with open("MODULE.bazel", "w", encoding="utf-8") as f:
-    f.write(txt)
+open(p, "w", encoding="utf-8").write(txt)
 print("Patched MODULE.bazel host toolchains for x86_64 macOS")
-PY
+'
           fi
 
           python3 -u build-system/Make/Make.py \
