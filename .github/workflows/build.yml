@@ -8,9 +8,10 @@ on:
       runner:
         description: 'GitHub macOS runner label'
         required: false
-        default: 'macos-26-intel'
+        default: 'xcode-27'
         type: choice
         options:
+          - xcode-27
           - macos-26-intel
           - macos-15-intel
           - macos-26
@@ -22,7 +23,7 @@ permissions:
 jobs:
   build:
     name: Build PrivateGram IPA (Temp/Sideload)
-    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    runs-on: ${{ inputs.runner || 'xcode-27' }}
     timeout-minutes: 240
 
     steps:
@@ -37,7 +38,11 @@ jobs:
           set -euo pipefail
           uname -a
           df -h
-          XCODE_APP=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          if [ -d "/Applications/Xcode_27.1.app" ]; then
+            XCODE_APP="/Applications/Xcode_27.1.app"
+          else
+            XCODE_APP=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          fi
           echo "Using Xcode: $XCODE_APP"
           sudo xcode-select -s "$XCODE_APP/Contents/Developer"
           xcodebuild -version
